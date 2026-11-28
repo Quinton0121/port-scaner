@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LAN Port & Service Scanner | 區域網路服務探測儀表板</title>
+  <meta name="description" content="專為 macOS 及區域網路設計的高效能非同步連接埠與服務掃描器，具備即時串流監控與服務識別功能。">
+  
+  <!-- 引入現代字體 Google Fonts: Outfit & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- 引入樣式表 -->
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="glow-bg"></div>
+
+  <div class="app-container">
+    <!-- 頂部導航列 -->
+    <header class="navbar">
+      <div class="brand">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            <path d="M2 12h20"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>LAN Port Scanner <span class="badge badge-pro">Pro</span></h1>
+          <p class="subtitle">區域網路設備與服務探索平台</p>
+        </div>
+      </div>
+      <div class="system-status">
+        <span class="status-indicator online"></span>
+        <span id="local-ip-badge" class="tag">正在偵測本機 IP...</span>
+        <span id="local-subnet-badge" class="tag tag-accent">網段識別中...</span>
+      </div>
+    </header>
+
+    <!-- 概覽數據統計卡片 -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">目標總主機數</div>
+        <div class="stat-value" id="stat-hosts-total">0</div>
+        <div class="stat-footer">掃描網段容量</div>
+      </div>
+      <div class="stat-card active-pulse">
+        <div class="stat-label">在線存活設備</div>
+        <div class="stat-value text-accent" id="stat-hosts-alive">0</div>
+        <div class="stat-footer">回應探活主機</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已開放服務</div>
+        <div class="stat-value text-success" id="stat-ports-open">0</div>
+        <div class="stat-footer">偵測到之開放連接埠</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">掃描總耗時</div>
+        <div class="stat-value text-info" id="stat-time-elapsed">0.0s</div>
+        <div class="stat-footer">高效非同步引擎</div>
+      </div>
+    </section>
+
+    <!-- 主控面板與設定區 -->
+    <main class="main-layout">
+      <!-- 控制表單側欄 -->
+      <aside class="control-panel">
+        <h2 class="panel-title">
+          <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+          </svg>
+          掃描配置參數
+        </h2>
+
+        <form id="scan-form">
+          <!-- 目標輸入 -->
+          <div class="form-group">
+            <label for="input-target">目標 IP / 網段 (CIDR)</label>
+            <div class="input-with-action">
+              <input type="text" id="input-target" placeholder="例如: 192.168.1.0/24 或 192.168.1.1" required>
+              <button type="button" id="btn-auto-fill" class="btn-small" title="填入目前偵測到的本機區網網段">自動填入</button>
+            </div>
+            <span class="help-text">支援單一 IP、CIDR (192.168.0.0/16) 或連續範圍 (192.168.0.1-192.168.254.254)</span>
+          </div>
+
+          <!-- 連接埠選擇 -->
+          <div class="form-group">
+            <label for="input-ports">掃描連接埠範圍</label>
+            <input type="text" id="input-ports" value="top" placeholder="top, 1-1024, 或 80,443,22">
+            <div class="quick-tags">
+              <button type="button" class="port-preset" data-val="top">常用熱門服務 (預設)</button>
+              <button type="button" class="port-preset" data-val="80,443,8080,8443,3000,5000,8000">Web服務</button>
+              <button type="button" class="port-preset" data-val="21,22,23,445,3389,5900">遠端管理與檔案</button>
+              <button type="button" class="port-preset" data-val="1-1024">常見系統埠 (1-1024)</button>
+            </div>
+          </div>
+
+          <!-- 進階選項設定 -->
+          <div class="form-row">
+            <div class="form-group col">
+              <label for="input-concurrency">併發上限</label>
+              <input type="number" id="input-concurrency" value="200" min="10" max="1000" step="10">
+            </div>
+            <div class="form-group col">
+              <label for="input-timeout">逾時時間 (秒)</label>
+              <input type="number" id="input-timeout" value="0.8" min="0.1" max="5.0" step="0.1">
+            </div>
+          </div>
+
+          <div class="form-check-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="check-skip-discovery">
+              <span>跳過主機存活探測 (強制掃描所有 IP)</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="check-no-banner">
+              <span>略過 Banner / 網頁標題探測</span>
+            </label>
+          </div>
+
+          <!-- 操作按鈕 -->
+          <div class="action-buttons">
+            <button type="submit" id="btn-start-scan" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span>啟動掃描</span>
+            </button>
+            <button type="button" id="btn-stop-scan" class="btn btn-danger" style="display: none;">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+              </svg>
+              <span>中止掃描</span>
+            </button>
+            <button type="button" id="btn-export-json" class="btn btn-outline" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>匯出報告</span>
+            </button>
+          </div>
+        </form>
+      </aside>
+
+      <!-- 結果展示與進度監控區 -->
+      <section class="results-container">
+        <!-- 掃描進度儀表 -->
+        <div class="progress-panel" id="progress-box" style="display: none;">
+          <div class="progress-header">
+            <div class="progress-title-wrap">
+              <div class="spinner" id="scan-spinner"></div>
+              <span id="progress-status-text">正在初始化任務...</span>
+            </div>
+            <span id="progress-percentage" class="percentage-badge">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-bar-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <div class="progress-footer">
+            <span id="progress-detail">正在連接非同步探測引擎...</span>
+          </div>
+        </div>
+
+        <!-- 結果工具列 -->
+        <div class="results-header">
+          <div class="results-title-group">
+            <h3>掃描結果與服務列表</h3>
+            <span id="results-count-badge" class="count-tag">0 台設備</span>
+          </div>
+          <div class="search-filter-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="search-filter" placeholder="搜尋 IP、Port 或服務名稱...">
+          </div>
+        </div>
+
+        <!-- 初始空狀態 -->
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" width="48" height="48" stroke="currentColor" stroke-width="1.5" fill="none">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+          <h4>尚未進行掃描</h4>
+          <p>請在左側設定目標網段後點擊「啟動掃描」，即可探索區域網路中的所有活動主機與開放服務。</p>
+        </div>
+
+        <!-- 即時渲染主機卡片網格 -->
+        <div class="hosts-grid" id="hosts-grid"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>LAN Port & Service Scanner • 基於 Python 3.14 + Flask + asyncio 高效非同步架構</p>
+    </footer>
+  </div>
+
+  <!-- 引入主應用邏輯腳本 -->
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
